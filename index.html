@@ -1,0 +1,1403 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>大乱斗 - 回合制竞技游戏</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+  min-height: 100vh;
+  font-family: 'Microsoft YaHei', sans-serif;
+  color: #e0e0e0;
+  overflow-x: hidden;
+}
+
+/* 主菜单 */
+#mainMenu {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  padding: 20px;
+}
+#mainMenu h1 {
+  font-size: 4rem;
+  text-shadow: 0 0 30px #ff6b6b, 0 0 60px #4ecdc4;
+  margin-bottom: 10px;
+  letter-spacing: 12px;
+  animation: titleGlow 2s ease-in-out infinite alternate;
+}
+@keyframes titleGlow {
+  from { text-shadow: 0 0 30px #ff6b6b, 0 0 60px #4ecdc4; }
+  to { text-shadow: 0 0 40px #4ecdc4, 0 0 80px #ff6b6b; }
+}
+#mainMenu .subtitle {
+  font-size: 1.2rem;
+  color: #90a4ae;
+  margin-bottom: 40px;
+}
+
+/* 角色展示区 */
+#characterShowcase {
+  display: none;
+  width: 100%;
+  max-width: 1400px;
+  margin: 0 auto;
+}
+.class-section {
+  margin-bottom: 30px;
+}
+.class-title {
+  font-size: 1.5rem;
+  padding: 10px 20px;
+  border-radius: 10px;
+  margin-bottom: 15px;
+  display: inline-block;
+}
+.class-warrior { background: linear-gradient(135deg, #c62828, #b71c1c); }
+.class-tank { background: linear-gradient(135deg, #37474f, #263238); }
+.class-assassin { background: linear-gradient(135deg, #6a1b9a, #4a148c); }
+.class-mage { background: linear-gradient(135deg, #1565c0, #0d47a1); }
+.class-support { background: linear-gradient(135deg, #2e7d32, #1b5e20); }
+.class-shooter { background: linear-gradient(135deg, #e65100, #bf360c); }
+
+.characters-row {
+  display: flex;
+  gap: 15px;
+  flex-wrap: wrap;
+}
+.char-card {
+  width: 200px;
+  background: rgba(255,255,255,0.08);
+  border-radius: 12px;
+  padding: 15px;
+  cursor: pointer;
+  transition: all 0.3s;
+  border: 2px solid transparent;
+}
+.char-card:hover {
+  transform: translateY(-5px);
+  background: rgba(255,255,255,0.15);
+  border-color: #4ecdc4;
+}
+.char-avatar {
+  width: 80px;
+  height: 80px;
+  margin: 0 auto 10px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 2.5rem;
+}
+.char-name { font-size: 1.1rem; text-align: center; font-weight: bold; margin-bottom: 5px; }
+.char-hp { text-align: center; font-size: 0.9rem; color: #ef5350; }
+.char-class { text-align: center; font-size: 0.8rem; color: #78909c; }
+
+/* 技能详情弹窗 */
+#skillModal {
+  display: none;
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(0,0,0,0.85);
+  z-index: 1000;
+  align-items: center;
+  justify-content: center;
+}
+#skillModal.show { display: flex; }
+.modal-content {
+  background: linear-gradient(135deg, #1e3a5f, #0d2137);
+  border-radius: 20px;
+  padding: 30px;
+  max-width: 500px;
+  width: 90%;
+  border: 2px solid #4ecdc4;
+  box-shadow: 0 0 40px rgba(78,205,196,0.3);
+}
+.modal-header {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  margin-bottom: 20px;
+}
+.modal-avatar {
+  width: 70px;
+  height: 70px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 2rem;
+}
+.modal-name { font-size: 1.5rem; font-weight: bold; }
+.modal-class { font-size: 0.9rem; color: #78909c; }
+.modal-hp { color: #ef5350; }
+.skill-section {
+  margin-bottom: 15px;
+  padding: 12px;
+  background: rgba(0,0,0,0.3);
+  border-radius: 10px;
+}
+.skill-name { font-weight: bold; color: #4ecdc4; margin-bottom: 5px; }
+.skill-desc { font-size: 0.9rem; line-height: 1.6; color: #b0bec5; }
+.skill-cooldown { font-size: 0.8rem; color: #ffa726; margin-top: 5px; }
+.modal-close {
+  margin-top: 20px;
+  padding: 12px 30px;
+  background: linear-gradient(135deg, #4ecdc4, #26a69a);
+  border: none;
+  border-radius: 25px;
+  color: white;
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+/* 模式选择 */
+#modeSelect {
+  display: none;
+  text-align: center;
+  margin-top: 40px;
+}
+#modeSelect h2 {
+  font-size: 1.8rem;
+  margin-bottom: 30px;
+}
+.mode-buttons {
+  display: flex;
+  gap: 20px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+.mode-btn {
+  padding: 20px 40px;
+  font-size: 1.2rem;
+  border: 2px solid #4ecdc4;
+  background: transparent;
+  color: #e0e0e0;
+  border-radius: 15px;
+  cursor: pointer;
+  transition: all 0.3s;
+}
+.mode-btn:hover {
+  background: rgba(78,205,196,0.2);
+  transform: scale(1.05);
+}
+.mode-btn.selected {
+  background: linear-gradient(135deg, #4ecdc4, #26a69a);
+  color: white;
+}
+
+/* 开始按钮 */
+#startBtn {
+  margin-top: 30px;
+  padding: 18px 60px;
+  font-size: 1.4rem;
+  background: linear-gradient(135deg, #ff6b6b, #c62828);
+  border: none;
+  border-radius: 30px;
+  color: white;
+  cursor: pointer;
+  letter-spacing: 3px;
+  box-shadow: 0 5px 30px rgba(255,107,107,0.4);
+  transition: all 0.3s;
+}
+#startBtn:hover {
+  transform: scale(1.05);
+  box-shadow: 0 8px 40px rgba(255,107,107,0.6);
+}
+#startBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* 游戏界面 */
+#gameScreen {
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  padding: 20px;
+}
+#gameHeader {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  max-width: 1000px;
+  margin-bottom: 15px;
+  padding: 10px 20px;
+  background: rgba(0,0,0,0.3);
+  border-radius: 10px;
+}
+.turn-info {
+  font-size: 1.1rem;
+}
+.turn-info .highlight { color: #ffd54f; font-weight: bold; }
+#gameArea {
+  display: flex;
+  gap: 30px;
+  align-items: flex-start;
+}
+
+/* 棋盘 */
+#boardContainer {
+  position: relative;
+}
+#gameBoard {
+  display: grid;
+  grid-template-columns: repeat(8, 60px);
+  grid-template-rows: repeat(8, 60px);
+  gap: 2px;
+  background: #2d3748;
+  padding: 10px;
+  border-radius: 10px;
+  box-shadow: 0 0 30px rgba(0,0,0,0.5);
+}
+.cell {
+  width: 60px;
+  height: 60px;
+  background: #4a5568;
+  border-radius: 5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  position: relative;
+  transition: all 0.2s;
+}
+.cell:hover { background: #5a6578; }
+.cell.highlight-move { background: rgba(78,205,196,0.4); box-shadow: inset 0 0 10px #4ecdc4; }
+.cell.highlight-attack { background: rgba(255,107,107,0.4); box-shadow: inset 0 0 10px #ff6b6b; }
+.cell.highlight-skill { background: rgba(255,213,79,0.4); box-shadow: inset 0 0 10px #ffd54f; }
+.cell.selected { box-shadow: 0 0 15px #4ecdc4, inset 0 0 10px rgba(78,205,196,0.5); }
+.cell.midline { border-top: 3px solid #ffd54f; }
+
+/* 单位 */
+.unit {
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.5rem;
+  position: relative;
+  cursor: pointer;
+  transition: transform 0.2s;
+}
+.unit:hover { transform: scale(1.1); }
+.unit.team1 { border: 3px solid #ff6b6b; }
+.unit.team2 { border: 3px solid #4ecdc4; }
+.unit.stunned { opacity: 0.5; filter: grayscale(50%); }
+
+/* 血条 */
+.hp-bar {
+  position: absolute;
+  bottom: -8px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 2px;
+}
+.hp-dot {
+  width: 8px;
+  height: 8px;
+  background: #ef5350;
+  border-radius: 50%;
+}
+.hp-dot.empty { background: #424242; }
+
+/* 冷却标记 */
+.cooldown-mark {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  background: #ffa726;
+  color: white;
+  font-size: 0.7rem;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* 侧边栏 */
+#sidePanel {
+  width: 280px;
+  background: rgba(0,0,0,0.3);
+  border-radius: 15px;
+  padding: 15px;
+}
+#currentChar {
+  text-align: center;
+  padding: 15px;
+  background: rgba(255,255,255,0.05);
+  border-radius: 10px;
+  margin-bottom: 15px;
+}
+#currentChar .avatar {
+  width: 80px;
+  height: 80px;
+  margin: 0 auto 10px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 2.5rem;
+}
+#currentChar .name { font-size: 1.3rem; font-weight: bold; }
+#currentChar .hp { color: #ef5350; }
+
+/* 行动按钮 */
+#actionButtons {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 15px;
+}
+.action-btn {
+  padding: 12px;
+  font-size: 1rem;
+  border: 2px solid #4ecdc4;
+  background: transparent;
+  color: #e0e0e0;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.action-btn:hover { background: rgba(78,205,196,0.2); }
+.action-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.action-btn.selected { background: #4ecdc4; color: #1a1a2e; }
+
+/* 技能列表 */
+#skillList {
+  display: none;
+  flex-direction: column;
+  gap: 8px;
+}
+.skill-btn {
+  padding: 10px;
+  background: rgba(255,255,255,0.08);
+  border: 1px solid #546e7a;
+  border-radius: 8px;
+  cursor: pointer;
+  text-align: left;
+}
+.skill-btn:hover { background: rgba(255,255,255,0.15); }
+.skill-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.skill-btn .skill-name { color: #4ecdc4; font-weight: bold; }
+.skill-btn .skill-cd { color: #ffa726; font-size: 0.8rem; }
+
+/* 游戏日志 */
+#gameLog {
+  max-height: 150px;
+  overflow-y: auto;
+  font-size: 0.85rem;
+  padding: 10px;
+  background: rgba(0,0,0,0.3);
+  border-radius: 8px;
+}
+.log-entry { margin-bottom: 5px; padding: 3px 0; border-bottom: 1px solid rgba(255,255,255,0.1); }
+.log-damage { color: #ff6b6b; }
+.log-heal { color: #66bb6a; }
+.log-move { color: #4ecdc4; }
+.log-skill { color: #ffd54f; }
+
+/* 胜利界面 */
+#victoryScreen {
+  display: none;
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(0,0,0,0.9);
+  z-index: 2000;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+#victoryScreen h1 {
+  font-size: 4rem;
+  margin-bottom: 20px;
+  text-shadow: 0 0 50px currentColor;
+}
+#victoryScreen .winner { font-size: 2rem; margin-bottom: 30px; }
+#victoryScreen button {
+  padding: 15px 40px;
+  font-size: 1.2rem;
+  background: linear-gradient(135deg, #4ecdc4, #26a69a);
+  border: none;
+  border-radius: 25px;
+  color: white;
+  cursor: pointer;
+}
+
+/* 返回按钮 */
+#backBtn {
+  position: fixed;
+  top: 20px;
+  left: 20px;
+  padding: 10px 20px;
+  background: rgba(255,255,255,0.1);
+  border: 1px solid #546e7a;
+  border-radius: 20px;
+  color: #e0e0e0;
+  cursor: pointer;
+  z-index: 100;
+}
+</style>
+</head>
+<body>
+
+<!-- 主菜单 -->
+<div id="mainMenu">
+  <h1>大乱斗</h1>
+  <p class="subtitle">回合制竞技游戏 · 24角色 · 6职业</p>
+  
+  <div id="characterShowcase"></div>
+  
+  <div id="modeSelect">
+    <h2>选择对战模式</h2>
+    <div class="mode-buttons">
+      <button class="mode-btn" data-mode="1v1" onclick="selectMode('1v1')">单挑 (1v1)</button>
+      <button class="mode-btn" data-mode="2v2" onclick="selectMode('2v2')">组队 (2v2)</button>
+      <button class="mode-btn" data-mode="3v3" onclick="selectMode('3v3')">团战 (3v3)</button>
+    </div>
+    <div style="margin-top:20px">
+      <button class="mode-btn" id="pvpBtn" onclick="selectOpponent('pvp')">👤 真人对战</button>
+      <button class="mode-btn" id="pveBtn" onclick="selectOpponent('pve')">🤖 人机对战</button>
+    </div>
+    <button id="startBtn" onclick="startGame()" disabled>开始游戏</button>
+  </div>
+</div>
+
+<!-- 技能详情弹窗 -->
+<div id="skillModal">
+  <div class="modal-content">
+    <div class="modal-header">
+      <div class="modal-avatar" id="modalAvatar"></div>
+      <div>
+        <div class="modal-name" id="modalName"></div>
+        <div class="modal-class" id="modalClass"></div>
+        <div class="modal-hp" id="modalHP"></div>
+      </div>
+    </div>
+    <div id="modalSkills"></div>
+    <button class="modal-close" onclick="closeModal()">关闭</button>
+  </div>
+</div>
+
+<!-- 游戏界面 -->
+<div id="gameScreen">
+  <button id="backBtn" onclick="backToMenu()">← 返回菜单</button>
+  <div id="gameHeader">
+    <div class="turn-info">
+      回合: <span class="highlight" id="turnCount">1</span>
+      | 当前: <span class="highlight" id="currentTurn">玩家一</span>
+    </div>
+    <div class="team-info">
+      🔴 玩家一: <span id="p1Units">0</span> 存活 |
+      🔵 玩家二: <span id="p2Units">0</span> 存活
+    </div>
+  </div>
+  
+  <div id="gameArea">
+    <div id="boardContainer">
+      <div id="gameBoard"></div>
+    </div>
+    
+    <div id="sidePanel">
+      <div id="currentChar">
+        <div class="avatar" id="currentAvatar">?</div>
+        <div class="name" id="currentName">等待选择</div>
+        <div class="hp" id="currentHP"></div>
+      </div>
+      
+      <div id="actionButtons">
+        <button class="action-btn" id="btnMove" onclick="selectAction('move')">👣 移动</button>
+        <button class="action-btn" id="btnSkill" onclick="selectAction('skill')">⚔️ 使用技能</button>
+        <button class="action-btn" id="btnEnd" onclick="endTurn()">⏭️ 结束回合</button>
+      </div>
+      
+      <div id="skillList"></div>
+      
+      <div id="gameLog">
+        <div class="log-entry">游戏开始！</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 胜利界面 -->
+<div id="victoryScreen">
+  <h1 id="victoryTitle">🏆 胜利！</h1>
+  <div class="winner" id="victoryWinner"></div>
+  <button onclick="backToMenu()">返回菜单</button>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════
+// 角色数据定义
+// ═══════════════════════════════════════════════════════════════
+const CLASSES = {
+  warrior: { name: '战士', color: '#c62828', icon: '⚔️' },
+  tank: { name: '肉盾', color: '#37474f', icon: '🛡️' },
+  assassin: { name: '刺客', color: '#6a1b9a', icon: '🗡️' },
+  mage: { name: '法师', color: '#1565c0', icon: '🔮' },
+  support: { name: '辅助', color: '#2e7d32', icon: '💚' },
+  shooter: { name: '射手', color: '#e65100', icon: '🏹' }
+};
+
+const CHARACTERS = [
+  // 战士
+  { id: 'warrior1', name: '勇士', class: 'warrior', hp: 4, icon: '🪖',
+    passive: null,
+    skills: [
+      { name: '刚刃', desc: '对相邻的一名敌人造成2点伤害', cooldown: 3, type: 'target', range: 'adjacent', damage: 2 },
+      { name: '飞刃', desc: '对直2的一名敌人造成1点伤害', cooldown: 2, type: 'target', range: 'straight2', damage: 1 }
+    ]
+  },
+  { id: 'warrior2', name: '大将军', class: 'warrior', hp: 4, icon: '👑',
+    passive: { name: '召兵', desc: '获得两个小兵保护，敌人碰到小兵会眩晕' },
+    skills: [
+      { name: '刀斩', desc: '对相邻的一名敌人造成1点伤害', cooldown: 2, type: 'target', range: 'adjacent', damage: 1 }
+    ]
+  },
+  { id: 'warrior3', name: '圣骑士', class: 'warrior', hp: 4, icon: '🦄',
+    passive: { name: '驾马', desc: '行走步数+1' },
+    skills: [
+      { name: '矛刺', desc: '对前方两格与斜前方两格范围内的所有敌人造成1点伤害', cooldown: 3, type: 'area', range: 'spear', damage: 1 }
+    ]
+  },
+  { id: 'warrior4', name: '狂斧士', class: 'warrior', hp: 4, icon: '🪓',
+    passive: null,
+    skills: [
+      { name: '嗜酒', desc: '使自己的下一次造成的伤害+1', cooldown: 2, type: 'buff', effect: 'damage+1' },
+      { name: '斧劈', desc: '对相邻的一名敌人造成1点伤害', cooldown: 2, type: 'target', range: 'adjacent', damage: 1 }
+    ]
+  },
+  
+  // 肉盾
+  { id: 'tank1', name: '坦克', class: 'tank', hp: 5, icon: '🚜',
+    passive: { name: '固若金汤', desc: '受到致命伤害时，若有护甲则防止此伤害' },
+    skills: [
+      { name: '炮弹', desc: '对直2的一名敌人造成1点伤害', cooldown: 2, type: 'target', range: 'straight2', damage: 1 }
+    ]
+  },
+  { id: 'tank2', name: '狂野猩', class: 'tank', hp: 5, icon: '🦍',
+    passive: { name: '敏捷', desc: '血量≤2时，行走步数+1' },
+    skills: [
+      { name: '重击', desc: '对所有相邻的敌人造成1点伤害', cooldown: 3, type: 'area', range: 'adjacent', damage: 1 }
+    ]
+  },
+  { id: 'tank3', name: '建筑师', class: 'tank', hp: 4, icon: '🏗️',
+    passive: null,
+    skills: [
+      { name: '墙壁', desc: '建造一堵墙阻挡通行和攻击', cooldown: 2, type: 'summon', summon: 'wall' },
+      { name: '炮台', desc: '建造炮台，敌人靠近时攻击', cooldown: 3, type: 'summon', summon: 'turret' }
+    ]
+  },
+  { id: 'tank4', name: '大胃王', class: 'tank', hp: 5, icon: '🦛',
+    passive: { name: '吞食', desc: '可吞食伤害保护队友' },
+    skills: [
+      { name: '巨腹', desc: '吞食相邻角色，造成效果', cooldown: 3, type: 'target', range: 'adjacent', special: 'swallow' }
+    ]
+  },
+  
+  // 刺客
+  { id: 'assassin1', name: '忍者', class: 'assassin', hp: 3, icon: '🥷',
+    passive: { name: '忍术', desc: '行走步数+1' },
+    skills: [
+      { name: '飞刀', desc: '召唤两把飞刀飞行攻击', cooldown: 3, type: 'skillshot', range: 'shuriken', damage: 1 }
+    ]
+  },
+  { id: 'assassin2', name: '木偶师', class: 'assassin', hp: 3, icon: '🎭',
+    passive: null,
+    skills: [
+      { name: '木偶', desc: '召唤木偶协助战斗', cooldown: 2, type: 'summon', summon: 'puppet' },
+      { name: '秘法', desc: '与木偶交换位置并眩晕路径敌人', cooldown: 3, type: 'special', special: 'swap' }
+    ]
+  },
+  { id: 'assassin3', name: '噬魂怪', class: 'assassin', hp: 3, icon: '👻',
+    passive: null,
+    skills: [
+      { name: '旋斩', desc: '对周围的一名敌人造成1点伤害', cooldown: 2, type: 'target', range: 'around', damage: 1 },
+      { name: '获魂', desc: '随机获得场外角色的一个技能', cooldown: 3, type: 'special', special: 'steal' }
+    ]
+  },
+  { id: 'assassin4', name: '镜刃者', class: 'assassin', hp: 3, icon: '🪞',
+    passive: null,
+    skills: [
+      { name: '破刃', desc: '对相邻的一名敌人造成1点伤害', cooldown: 2, type: 'target', range: 'adjacent', damage: 1 },
+      { name: '镜域', desc: '召唤镜像模仿本体动作', cooldown: 3, type: 'summon', summon: 'mirror' }
+    ]
+  },
+  
+  // 法师
+  { id: 'mage1', name: '魔法师', class: 'mage', hp: 3, icon: '🧙',
+    passive: null,
+    skills: [
+      { name: '电球', desc: '对格3的一名敌人造成1点伤害并眩晕', cooldown: 3, type: 'target', range: 'box3', damage: 1, effect: 'stun' },
+      { name: '火球', desc: '对格3的一名敌人造成1点伤害', cooldown: 2, type: 'target', range: 'box3', damage: 1 }
+    ]
+  },
+  { id: 'mage2', name: '火炮手', class: 'mage', hp: 3, icon: '💥',
+    passive: null,
+    skills: [
+      { name: '火炮', desc: '对格3的一名敌人造成1点伤害', cooldown: 2, type: 'target', range: 'box3', damage: 1 },
+      { name: '火雷', desc: '放置地雷，敌人靠近爆炸', cooldown: 2, type: 'summon', summon: 'mine' }
+    ]
+  },
+  { id: 'mage3', name: '园丁', class: 'mage', hp: 3, icon: '🌻',
+    passive: { name: '茂盛', desc: '回合开始时生长小草' },
+    skills: [
+      { name: '种植', desc: '种植小草伤害敌人', cooldown: 3, type: 'summon', summon: 'grass' }
+    ]
+  },
+  { id: 'mage4', name: '吸血鬼', class: 'mage', hp: 3, icon: '🧛',
+    passive: { name: '吸血', desc: '造成伤害后回复1血' },
+    skills: [
+      { name: '突刺', desc: '位移两格，对敌人造成伤害并击退', cooldown: 3, type: 'dash', range: 2, damage: 1 }
+    ]
+  },
+  
+  // 辅助
+  { id: 'support1', name: '治疗师', class: 'support', hp: 3, icon: '⚕️',
+    passive: null,
+    skills: [
+      { name: '治疗', desc: '为自己和相邻友方回复1血', cooldown: 3, type: 'heal', range: 'self+adjacent', heal: 1 },
+      { name: '极速', desc: '使友方单位行走步数+1', cooldown: 2, type: 'buff', effect: 'speed+1' }
+    ]
+  },
+  { id: 'support2', name: '发明家', class: 'support', hp: 3, icon: '🔧',
+    passive: { name: '发明', desc: '游戏开始前选择两项道具' },
+    skills: [
+      { name: '齿轮', desc: '令直3一名角色眩晕', cooldown: 2, type: 'target', range: 'straight3', effect: 'stun' },
+      { name: '能量盾', desc: '为友方装备护盾', cooldown: 3, type: 'buff', effect: 'shield' }
+    ]
+  },
+  { id: 'support3', name: '美食家', class: 'support', hp: 3, icon: '🍔',
+    passive: null,
+    skills: [
+      { name: '汉堡', desc: '使友方进入无敌状态', cooldown: 4, type: 'buff', effect: 'invincible' },
+      { name: '香气', desc: '将敌人吸引到相邻格子', cooldown: 2, type: 'special', special: 'pull' }
+    ]
+  },
+  { id: 'support4', name: '吟游诗人', class: 'support', hp: 4, icon: '🎸',
+    passive: null,
+    skills: [
+      { name: '歌唱', desc: '令友方造成的伤害+1', cooldown: 3, type: 'buff', effect: 'damage+1' },
+      { name: '游历', desc: '与格3的友方交换位置', cooldown: 2, type: 'special', range: 'box3', special: 'swap_ally' }
+    ]
+  },
+  
+  // 射手
+  { id: 'shooter1', name: '机车侠', class: 'shooter', hp: 3, icon: '🏍️',
+    passive: { name: '飙车', desc: '行走步数+1' },
+    skills: [
+      { name: '飞弹', desc: '发射子弹造成伤害', cooldown: 2, type: 'line', range: 5, damage: 1 }
+    ]
+  },
+  { id: 'shooter2', name: '丛林射手', class: 'shooter', hp: 3, icon: '🌴',
+    passive: { name: '身法', desc: '可向八个方向行走两步' },
+    skills: [
+      { name: '射击', desc: '对直线上敌人造成伤害', cooldown: 2, type: 'line', range: 99, damage: 1 }
+    ]
+  },
+  { id: 'shooter3', name: '隐匿者', class: 'shooter', hp: 3, icon: '🌫️',
+    passive: null,
+    skills: [
+      { name: '烟雾', desc: '放置烟雾弹保护友方', cooldown: 3, type: 'summon', summon: 'smoke' },
+      { name: '飞镖', desc: '发射持续旋转的飞镖', cooldown: 2, type: 'special', special: 'shuriken_stationary' }
+    ]
+  },
+  { id: 'shooter4', name: '影舞者', class: 'shooter', hp: 3, icon: '💃',
+    passive: { name: '舞步', desc: '受到伤害时有1/3概率防止' },
+    skills: [
+      { name: '飞扇', desc: '扔出扇子攻击后后撤', cooldown: 2, type: 'special', range: 4, special: 'fan' }
+    ]
+  }
+];
+
+// ═══════════════════════════════════════════════════════════════
+// 游戏状态
+// ═══════════════════════════════════════════════════════════════
+let gameState = {
+  mode: null,           // '1v1', '2v2', '3v3'
+  opponent: null,       // 'pvp' or 'pve'
+  phase: 'menu',        // 'menu', 'select', 'game', 'victory'
+  turn: 1,
+  currentPlayer: 1,     // 1 or 2
+  currentUnitIndex: 0,
+  selectedAction: null, // 'move' or 'skill'
+  selectedSkill: null,
+  units: [],            // 所有单位
+  board: [],            // 8x8 棋盘
+  logs: []
+};
+
+// ═══════════════════════════════════════════════════════════════
+// 初始化
+// ═══════════════════════════════════════════════════════════════
+document.addEventListener('DOMContentLoaded', () => {
+  renderCharacterShowcase();
+});
+
+function renderCharacterShowcase() {
+  const container = document.getElementById('characterShowcase');
+  const classOrder = ['warrior', 'tank', 'assassin', 'mage', 'support', 'shooter'];
+  
+  let html = '';
+  for (const classKey of classOrder) {
+    const classInfo = CLASSES[classKey];
+    const chars = CHARACTERS.filter(c => c.class === classKey);
+    
+    html += `
+      <div class="class-section">
+        <div class="class-title class-${classKey}">${classInfo.icon} ${classInfo.name}</div>
+        <div class="characters-row">
+          ${chars.map(c => `
+            <div class="char-card" onclick="showCharacterModal('${c.id}')">
+              <div class="char-avatar" style="background: ${classInfo.color}20; border: 2px solid ${classInfo.color}">
+                ${c.icon}
+              </div>
+              <div class="char-name">${c.name}</div>
+              <div class="char-hp">❤️ ${c.hp}</div>
+              <div class="char-class">${classInfo.name}</div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `;
+  }
+  container.innerHTML = html;
+}
+
+function showCharacterModal(charId) {
+  const char = CHARACTERS.find(c => c.id === charId);
+  if (!char) return;
+  
+  const classInfo = CLASSES[char.class];
+  document.getElementById('modalAvatar').innerHTML = char.icon;
+  document.getElementById('modalAvatar').style.background = `${classInfo.color}30`;
+  document.getElementById('modalName').textContent = char.name;
+  document.getElementById('modalClass').textContent = classInfo.name;
+  document.getElementById('modalHP').textContent = `❤️ ${char.hp} 血量`;
+  
+  let skillsHtml = '';
+  if (char.passive) {
+    skillsHtml += `
+      <div class="skill-section">
+        <div class="skill-name">🌟 ${char.passive.name} (被动)</div>
+        <div class="skill-desc">${char.passive.desc}</div>
+      </div>
+    `;
+  }
+  for (const skill of char.skills) {
+    skillsHtml += `
+      <div class="skill-section">
+        <div class="skill-name">⚔️ ${skill.name}</div>
+        <div class="skill-desc">${skill.desc}</div>
+        <div class="skill-cooldown">冷却: ${skill.cooldown} 回合</div>
+      </div>
+    `;
+  }
+  document.getElementById('modalSkills').innerHTML = skillsHtml;
+  document.getElementById('skillModal').classList.add('show');
+}
+
+function closeModal() {
+  document.getElementById('skillModal').classList.remove('show');
+}
+
+// ═══════════════════════════════════════════════════════════════
+// 模式选择
+// ═══════════════════════════════════════════════════════════════
+function selectMode(mode) {
+  gameState.mode = mode;
+  document.querySelectorAll('.mode-btn[data-mode]').forEach(b => b.classList.remove('selected'));
+  document.querySelector(`.mode-btn[data-mode="${mode}"]`).classList.add('selected');
+  checkStartReady();
+}
+
+function selectOpponent(type) {
+  gameState.opponent = type;
+  document.getElementById('pvpBtn').classList.toggle('selected', type === 'pvp');
+  document.getElementById('pveBtn').classList.toggle('selected', type === 'pve');
+  checkStartReady();
+}
+
+function checkStartReady() {
+  const ready = gameState.mode && gameState.opponent;
+  document.getElementById('startBtn').disabled = !ready;
+}
+
+function startGame() {
+  if (!gameState.mode || !gameState.opponent) return;
+  
+  document.getElementById('mainMenu').style.display = 'none';
+  document.getElementById('gameScreen').style.display = 'flex';
+  
+  initializeGame();
+}
+
+// ═══════════════════════════════════════════════════════════════
+// 游戏初始化
+// ═══════════════════════════════════════════════════════════════
+function initializeGame() {
+  gameState.phase = 'game';
+  gameState.turn = 1;
+  gameState.currentPlayer = 1;
+  gameState.currentUnitIndex = 0;
+  gameState.selectedAction = null;
+  gameState.selectedSkill = null;
+  gameState.logs = [];
+  
+  // 初始化棋盘
+  gameState.board = [];
+  for (let y = 0; y < 8; y++) {
+    gameState.board[y] = [];
+    for (let x = 0; x < 8; x++) {
+      gameState.board[y][x] = null;
+    }
+  }
+  
+  // 根据模式选择单位数量
+  const unitsPerTeam = parseInt(gameState.mode[0]); // 1, 2, or 3
+  
+  // 随机选择角色
+  const shuffledChars = [...CHARACTERS].sort(() => Math.random() - 0.5);
+  const team1Chars = shuffledChars.slice(0, unitsPerTeam);
+  const team2Chars = shuffledChars.slice(unitsPerTeam, unitsPerTeam * 2);
+  
+  // 随机决定先手
+  const firstPlayer = Math.random() < 0.5 ? 1 : 2;
+  gameState.currentPlayer = firstPlayer;
+  
+  // 创建单位
+  gameState.units = [];
+  
+  // 玩家1的单位在底部（y=7）
+  const p1Y = 7;
+  const p1StartX = 4 - Math.floor(unitsPerTeam / 2);
+  for (let i = 0; i < unitsPerTeam; i++) {
+    const char = team1Chars[i];
+    const unit = createUnit(char, 1, p1StartX + i, p1Y);
+    gameState.units.push(unit);
+    gameState.board[p1Y][p1StartX + i] = unit;
+  }
+  
+  // 玩家2的单位在顶部（y=0）
+  const p2Y = 0;
+  const p2StartX = 4 - Math.floor(unitsPerTeam / 2);
+  for (let i = 0; i < unitsPerTeam; i++) {
+    const char = team2Chars[i];
+    const unit = createUnit(char, 2, p2StartX + i, p2Y);
+    gameState.units.push(unit);
+    gameState.board[p2Y][p2StartX + i] = unit;
+  }
+  
+  // 按回合顺序排序
+  sortUnitsByTurnOrder();
+  
+  renderBoard();
+  updateGameUI();
+  addLog(`游戏开始！${firstPlayer === 1 ? '🔴玩家一' : '🔵玩家二'}先手`);
+}
+
+function createUnit(char, team, x, y) {
+  return {
+    id: `${char.id}_${team}_${Date.now()}`,
+    charId: char.id,
+    name: char.name,
+    icon: char.icon,
+    class: char.class,
+    team: team,
+    hp: char.hp,
+    maxHp: char.hp,
+    x: x,
+    y: y,
+    skills: char.skills.map(s => ({ ...s, currentCooldown: 0 })),
+    passive: char.passive,
+    buffs: [],
+    stunned: false,
+    alive: true
+  };
+}
+
+function sortUnitsByTurnOrder() {
+  // 先手1号, 后手1号, 先手2号, 后手2号...
+  gameState.units.sort((a, b) => {
+    if (a.team === gameState.currentPlayer && b.team !== gameState.currentPlayer) return -1;
+    if (a.team !== gameState.currentPlayer && b.team === gameState.currentPlayer) return 1;
+    return 0;
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════
+// 渲染
+// ═══════════════════════════════════════════════════════════════
+function renderBoard() {
+  const boardEl = document.getElementById('gameBoard');
+  boardEl.innerHTML = '';
+  
+  for (let y = 0; y < 8; y++) {
+    for (let x = 0; x < 8; x++) {
+      const cell = document.createElement('div');
+      cell.className = 'cell';
+      cell.dataset.x = x;
+      cell.dataset.y = y;
+      
+      // 中线标记
+      if (y === 4) cell.classList.add('midline');
+      
+      const unit = gameState.board[y][x];
+      if (unit && unit.alive) {
+        const unitEl = document.createElement('div');
+        unitEl.className = `unit team${unit.team}`;
+        if (unit.stunned) unitEl.classList.add('stunned');
+        unitEl.innerHTML = unit.icon;
+        
+        // 血条
+        const hpBar = document.createElement('div');
+        hpBar.className = 'hp-bar';
+        for (let i = 0; i < unit.maxHp; i++) {
+          const dot = document.createElement('div');
+          dot.className = `hp-dot${i >= unit.hp ? ' empty' : ''}`;
+          hpBar.appendChild(dot);
+        }
+        unitEl.appendChild(hpBar);
+        
+        // 冷却标记
+        const skillsOnCD = unit.skills.filter(s => s.currentCooldown > 0);
+        if (skillsOnCD.length > 0) {
+          const cdMark = document.createElement('div');
+          cdMark.className = 'cooldown-mark';
+          cdMark.textContent = skillsOnCD.length;
+          unitEl.appendChild(cdMark);
+        }
+        
+        cell.appendChild(unitEl);
+      }
+      
+      cell.onclick = () => onCellClick(x, y);
+      boardEl.appendChild(cell);
+    }
+  }
+}
+
+function updateGameUI() {
+  // 更新回合信息
+  document.getElementById('turnCount').textContent = gameState.turn;
+  
+  const currentUnit = getCurrentUnit();
+  if (currentUnit) {
+    document.getElementById('currentTurn').textContent = 
+      currentUnit.team === 1 ? `玩家一 (${currentUnit.name})` : `玩家二 (${currentUnit.name})`;
+    
+    // 更新侧边栏
+    const classInfo = CLASSES[currentUnit.class];
+    document.getElementById('currentAvatar').innerHTML = currentUnit.icon;
+    document.getElementById('currentAvatar').style.background = `${classInfo.color}30`;
+    document.getElementById('currentName').textContent = currentUnit.name;
+    document.getElementById('currentHP').textContent = `❤️ ${currentUnit.hp}/${currentUnit.maxHp}`;
+    
+    // 更新按钮状态
+    document.getElementById('btnMove').disabled = currentUnit.stunned;
+    document.getElementById('btnSkill').disabled = currentUnit.stunned || 
+      !currentUnit.skills.some(s => s.currentCooldown === 0);
+  }
+  
+  // 更新存活数量
+  const p1Alive = gameState.units.filter(u => u.team === 1 && u.alive).length;
+  const p2Alive = gameState.units.filter(u => u.team === 2 && u.alive).length;
+  document.getElementById('p1Units').textContent = p1Alive;
+  document.getElementById('p2Units').textContent = p2Alive;
+  
+  // 更新技能列表
+  renderSkillList();
+}
+
+function renderSkillList() {
+  const container = document.getElementById('skillList');
+  const currentUnit = getCurrentUnit();
+  
+  if (!currentUnit || gameState.selectedAction !== 'skill') {
+    container.style.display = 'none';
+    return;
+  }
+  
+  container.style.display = 'flex';
+  container.innerHTML = currentUnit.skills.map((skill, idx) => `
+    <button class="skill-btn" 
+            onclick="selectSkill(${idx})" 
+            ${skill.currentCooldown > 0 ? 'disabled' : ''}>
+      <div class="skill-name">${skill.name}</div>
+      <div class="skill-cd">${skill.currentCooldown > 0 ? `冷却: ${skill.currentCooldown}回合` : '可使用'}</div>
+    </button>
+  `).join('');
+}
+
+function getCurrentUnit() {
+  const aliveUnits = gameState.units.filter(u => u.alive);
+  const teamUnits = aliveUnits.filter(u => u.team === gameState.currentPlayer);
+  return teamUnits[gameState.currentUnitIndex % teamUnits.length] || null;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// 游戏逻辑
+// ═══════════════════════════════════════════════════════════════
+function selectAction(action) {
+  gameState.selectedAction = action;
+  gameState.selectedSkill = null;
+  
+  document.querySelectorAll('.action-btn').forEach(b => b.classList.remove('selected'));
+  document.getElementById(`btn${action.charAt(0).toUpperCase() + action.slice(1)}`).classList.add('selected');
+  
+  clearHighlights();
+  
+  if (action === 'move') {
+    highlightMoveRange();
+  } else if (action === 'skill') {
+    renderSkillList();
+  }
+  
+  renderBoard();
+}
+
+function selectSkill(skillIndex) {
+  const currentUnit = getCurrentUnit();
+  if (!currentUnit) return;
+  
+  const skill = currentUnit.skills[skillIndex];
+  if (skill.currentCooldown > 0) return;
+  
+  gameState.selectedSkill = skill;
+  clearHighlights();
+  highlightSkillRange(skill);
+}
+
+function highlightMoveRange() {
+  const unit = getCurrentUnit();
+  if (!unit) return;
+  
+  const range = getMoveRange(unit);
+  for (const pos of range) {
+    const cell = document.querySelector(`.cell[data-x="${pos.x}"][data-y="${pos.y}"]`);
+    if (cell) cell.classList.add('highlight-move');
+  }
+}
+
+function getMoveRange(unit) {
+  const range = [];
+  const directions = [
+    {dx: 0, dy: -1}, {dx: 0, dy: 1}, {dx: -1, dy: 0}, {dx: 1, dy: 0},
+    {dx: -1, dy: -1}, {dx: 1, dy: -1}, {dx: -1, dy: 1}, {dx: 1, dy: 1}
+  ];
+  
+  // 基础移动：周围8格
+  for (const dir of directions) {
+    const nx = unit.x + dir.dx;
+    const ny = unit.y + dir.dy;
+    if (nx >= 0 && nx < 8 && ny >= 0 && ny < 8 && !gameState.board[ny][nx]) {
+      range.push({x: nx, y: ny});
+    }
+  }
+  
+  return range;
+}
+
+function highlightSkillRange(skill) {
+  const unit = getCurrentUnit();
+  if (!unit) return;
+  
+  const range = getSkillRange(unit, skill);
+  for (const pos of range) {
+    const cell = document.querySelector(`.cell[data-x="${pos.x}"][data-y="${pos.y}"]`);
+    if (cell) {
+      cell.classList.add(pos.type === 'attack' ? 'highlight-attack' : 'highlight-skill');
+    }
+  }
+}
+
+function getSkillRange(unit, skill) {
+  const range = [];
+  const {x, y} = unit;
+  
+  switch (skill.range) {
+    case 'adjacent':
+      // 相邻4格
+      for (const [dx, dy] of [[0,-1],[0,1],[-1,0],[1,0]]) {
+        const nx = x + dx, ny = y + dy;
+        if (nx >= 0 && nx < 8 && ny >= 0 && ny < 8) {
+          const target = gameState.board[ny][nx];
+          if (target && target.team !== unit.team) {
+            range.push({x: nx, y: ny, type: 'attack'});
+          }
+        }
+      }
+      break;
+      
+    case 'around':
+      // 周围8格
+      for (let dx = -1; dx <= 1; dx++) {
+        for (let dy = -1; dy <= 1; dy++) {
+          if (dx === 0 && dy === 0) continue;
+          const nx = x + dx, ny = y + dy;
+          if (nx >= 0 && nx < 8 && ny >= 0 && ny < 8) {
+            const target = gameState.board[ny][nx];
+            if (target && target.team !== unit.team) {
+              range.push({x: nx, y: ny, type: 'attack'});
+            }
+          }
+        }
+      }
+      break;
+      
+    case 'straight2':
+      // 直线2格
+      for (const [dx, dy] of [[0,-1],[0,1],[-1,0],[1,0]]) {
+        for (let i = 1; i <= 2; i++) {
+          const nx = x + dx*i, ny = y + dy*i;
+          if (nx >= 0 && nx < 8 && ny >= 0 && ny < 8) {
+            const target = gameState.board[ny][nx];
+            if (target && target.team !== unit.team) {
+              range.push({x: nx, y: ny, type: 'attack'});
+            }
+          }
+        }
+      }
+      break;
+      
+    case 'box3':
+      // 格3范围
+      for (let dx = -3; dx <= 3; dx++) {
+        for (let dy = -3; dy <= 3; dy++) {
+          if (Math.abs(dx) <= 3 && Math.abs(dy) <= 3) {
+            const nx = x + dx, ny = y + dy;
+            if (nx >= 0 && nx < 8 && ny >= 0 && ny < 8 && !(dx === 0 && dy === 0)) {
+              const target = gameState.board[ny][nx];
+              if (target && target.team !== unit.team) {
+                range.push({x: nx, y: ny, type: 'attack'});
+              }
+            }
+          }
+        }
+      }
+      break;
+      
+    default:
+      // 默认：周围8格
+      for (let dx = -1; dx <= 1; dx++) {
+        for (let dy = -1; dy <= 1; dy++) {
+          if (dx === 0 && dy === 0) continue;
+          const nx = x + dx, ny = y + dy;
+          if (nx >= 0 && nx < 8 && ny >= 0 && ny < 8) {
+            const target = gameState.board[ny][nx];
+            if (target && target.team !== unit.team) {
+              range.push({x: nx, y: ny, type: 'attack'});
+            }
+          }
+        }
+      }
+  }
+  
+  return range;
+}
+
+function clearHighlights() {
+  document.querySelectorAll('.cell').forEach(c => {
+    c.classList.remove('highlight-move', 'highlight-attack', 'highlight-skill', 'selected');
+  });
+}
+
+function onCellClick(x, y) {
+  const currentUnit = getCurrentUnit();
+  if (!currentUnit) return;
+  
+  if (gameState.selectedAction === 'move') {
+    const moveRange = getMoveRange(currentUnit);
+    if (moveRange.some(p => p.x === x && p.y === y)) {
+      // 执行移动
+      gameState.board[currentUnit.y][currentUnit.x] = null;
+      currentUnit.x = x;
+      currentUnit.y = y;
+      gameState.board[y][x] = currentUnit;
+      
+      addLog(`${currentUnit.name} 移动到 (${x+1}, ${y+1})`, 'move');
+      endTurn();
+    }
+  } else if (gameState.selectedAction === 'skill' && gameState.selectedSkill) {
+    const skillRange = getSkillRange(currentUnit, gameState.selectedSkill);
+    const target = skillRange.find(p => p.x === x && p.y === y);
+    
+    if (target) {
+      executeSkill(currentUnit, gameState.selectedSkill, x, y);
+    }
+  }
+}
+
+function executeSkill(unit, skill, targetX, targetY) {
+  const target = gameState.board[targetY][targetX];
+  
+  if (skill.damage && target) {
+    dealDamage(target, skill.damage, unit);
+    addLog(`${unit.name} 使用 ${skill.name} 对 ${target.name} 造成 ${skill.damage} 点伤害`, 'damage');
+  }
+  
+  if (skill.effect === 'stun' && target) {
+    target.stunned = true;
+    addLog(`${target.name} 被眩晕`, 'skill');
+  }
+  
+  if (skill.heal) {
+    // 治疗逻辑
+    const allies = gameState.units.filter(u => u.team === unit.team && u.alive);
+    // 简化：治疗自己
+    unit.hp = Math.min(unit.maxHp, unit.hp + skill.heal);
+    addLog(`${unit.name} 恢复 ${skill.heal} 血量`, 'heal');
+  }
+  
+  // 设置冷却
+  const skillIndex = unit.skills.findIndex(s => s.name === skill.name);
+  if (skillIndex >= 0) {
+    unit.skills[skillIndex].currentCooldown = skill.cooldown;
+  }
+  
+  endTurn();
+}
+
+function dealDamage(target, damage, source) {
+  target.hp -= damage;
+  
+  if (target.hp <= 0) {
+    target.alive = false;
+    target.hp = 0;
+    gameState.board[target.y][target.x] = null;
+    addLog(`${target.name} 被击败！`, 'damage');
+    
+    checkVictory();
+  }
+}
+
+function checkVictory() {
+  const p1Alive = gameState.units.filter(u => u.team === 1 && u.alive);
+  const p2Alive = gameState.units.filter(u => u.team === 2 && u.alive);
+  
+  // 检查是否有攻击能力
+  const hasAttackSkill = (units) => units.some(u => u.skills.some(s => s.damage));
+  
+  if (p1Alive.length === 0 || (p1Alive.length > 0 && !hasAttackSkill(p1Alive))) {
+    showVictory(2);
+  } else if (p2Alive.length === 0 || (p2Alive.length > 0 && !hasAttackSkill(p2Alive))) {
+    showVictory(1);
+  }
+}
+
+function showVictory(winnerTeam) {
+  document.getElementById('victoryScreen').style.display = 'flex';
+  document.getElementById('victoryTitle').style.color = winnerTeam === 1 ? '#ff6b6b' : '#4ecdc4';
+  document.getElementById('victoryWinner').textContent = 
+    winnerTeam === 1 ? '🔴 玩家一 获胜！' : '🔵 玩家二 获胜！';
+}
+
+function endTurn() {
+  clearHighlights();
+  gameState.selectedAction = null;
+  gameState.selectedSkill = null;
+  
+  const currentUnit = getCurrentUnit();
+  
+  // 减少冷却
+  if (currentUnit) {
+    for (const skill of currentUnit.skills) {
+      if (skill.currentCooldown > 0) skill.currentCooldown--;
+    }
+    // 清除眩晕
+    currentUnit.stunned = false;
+  }
+  
+  // 切换到下一个单位
+  const aliveUnits = gameState.units.filter(u => u.alive);
+  const currentTeamUnits = aliveUnits.filter(u => u.team === gameState.currentPlayer);
+  
+  gameState.currentUnitIndex++;
+  if (gameState.currentUnitIndex >= currentTeamUnits.length) {
+    gameState.currentUnitIndex = 0;
+    // 切换玩家
+    gameState.currentPlayer = gameState.currentPlayer === 1 ? 2 : 1;
+    
+    // 如果回到了先手玩家，增加回合数
+    if (gameState.currentPlayer === 1) {
+      gameState.turn++;
+    }
+    
+    // AI回合（如果是人机模式）
+    if (gameState.opponent === 'pve' && gameState.currentPlayer === 2) {
+      setTimeout(aiTurn, 500);
+    }
+  }
+  
+  renderBoard();
+  updateGameUI();
+}
+
+function aiTurn() {
+  const aiUnits = gameState.units.filter(u => u.team === 2 && u.alive);
+  const unit = aiUnits[gameState.currentUnitIndex % aiUnits.length];
+  
+  if (!unit) return;
+  
+  // 简单AI：随机移动或攻击
+  const moveRange = getMoveRange(unit);
+  const availableSkills = unit.skills.filter(s => s.currentCooldown === 0 && s.damage);
+  
+  if (availableSkills.length > 0 && Math.random() < 0.7) {
+    // 尝试攻击
+    const skill = availableSkills[0];
+    const skillRange = getSkillRange(unit, skill);
+    if (skillRange.length > 0) {
+      const target = skillRange[Math.floor(Math.random() * skillRange.length)];
+      executeSkill(unit, skill, target.x, target.y);
+      return;
+    }
+  }
+  
+  // 移动
+  if (moveRange.length > 0) {
+    const dest = moveRange[Math.floor(Math.random() * moveRange.length)];
+    gameState.board[unit.y][unit.x] = null;
+    unit.x = dest.x;
+    unit.y = dest.y;
+    gameState.board[dest.y][dest.x] = unit;
+    addLog(`${unit.name} 移动到 (${dest.x+1}, ${dest.y+1})`, 'move');
+  }
+  
+  endTurn();
+}
+
+function addLog(message, type = '') {
+  const log = document.getElementById('gameLog');
+  const entry = document.createElement('div');
+  entry.className = `log-entry log-${type}`;
+  entry.textContent = message;
+  log.insertBefore(entry, log.firstChild);
+}
+
+function backToMenu() {
+  document.getElementById('mainMenu').style.display = 'flex';
+  document.getElementById('gameScreen').style.display = 'none';
+  document.getElementById('victoryScreen').style.display = 'none';
+  document.getElementById('characterShowcase').style.display = 'block';
+  document.getElementById('modeSelect').style.display = 'block';
+  
+  gameState.phase = 'menu';
+}
+
+// 显示角色展示和模式选择
+document.getElementById('characterShowcase').style.display = 'block';
+document.getElementById('modeSelect').style.display = 'block';
+</script>
+</body>
+</html>
